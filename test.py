@@ -124,10 +124,31 @@ def evaluate_test_set(
     print("Label mapping preview (model_idx -> true_ClassId):", {k: idx_to_class_id[k] for k in range(min(15, num_classes))})
 
     # 2. Define test set preprocessing (consistent with training validation set)
-    test_transform = transforms.Compose([
-        transforms.Resize((input_size, input_size)),
+    transform = transforms.Compose([
+        transforms.Resize((64, 64)),
+        # 1. 轻度旋转、平移、缩放、微错切（缓解位置记忆与 ROI 边框差异）
+        transforms.RandomAffine(
+            degrees=15,
+            translate=(0.08, 0.08),
+            scale=(0.9, 1.1),
+            shear=5
+        ),
+        # 2. 光照与对比度扰动（注意 hue 保持极小，不破坏红/蓝标志颜色）
+        transforms.ColorJitter(
+            brightness=0.3,
+            contrast=0.3,
+            saturation=0.2,
+            hue=0.03
+        ),
+        # 3. 20% 概率轻度模糊，模拟运动与低清抓拍
+        transforms.RandomApply([
+            transforms.GaussianBlur(kernel_size=3, sigma=(0.1, 1.2))
+        ], p=0.2),
         transforms.ToTensor(),
-        transforms.Normalize(mean=mean, std=std),
+        transforms.Normalize(mean=[0.485, 0.456, 0.406],
+                             std=[0.229, 0.224, 0.225]),
+        # 4. 20% 概率随机小块遮挡正则化（必须在 ToTensor + Normalize 之后）
+        transforms.RandomErasing(p=0.2, scale=(0.02, 0.08), ratio=(0.3, 3.3))
     ])
 
     # 3. Load dataset
@@ -135,7 +156,7 @@ def evaluate_test_set(
         print(f"Error: {csv_path} not found. Please ensure the downloaded GTSRB dataset contains Test.csv.")
         return
 
-    test_dataset = GTSRBTestDataset(root_dir=test_root, csv_file=csv_path, transform=test_transform)
+    test_dataset = GTSRBTestDataset(root_dir=test_root, csv_file=csv_path, transform=transform)
     test_loader = DataLoader(
         test_dataset,
         batch_size=batch_size,

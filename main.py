@@ -35,10 +35,10 @@ def train():
     # Cuda loading (training on the GPU)
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     # training times
-    epochs = 30
+    epochs = 20
     # Image Preprocessing
     transform = transforms.Compose([
-        transforms.Resize((64, 64)),
+        transforms.Resize((224, 224)),
         # Mild rotation, translation, scaling, and slight shear (to alleviate the difference between position memory and ROI border)
         transforms.RandomAffine(
             degrees=15,
@@ -96,7 +96,7 @@ def train():
     print("Sample weights (min/max):", sample_weights.min().item(), sample_weights.max().item())
 
     # mini batch loading - each time divided into 64 and randomly shuffle
-    train_loader = DataLoader(train_dataset, batch_size=64, shuffle=False, sampler=sampler, num_workers=8,pin_memory=True)
+    train_loader = DataLoader(train_dataset, batch_size=32, shuffle=False, sampler=sampler, num_workers=8,pin_memory=True)
     #weights = class_weights.cpu().numpy()
     #dmg.plot_imbalance(counts, weights, class_names=train_dataset.classes)
 
@@ -108,8 +108,8 @@ def train():
     # loss function
     criterion = nn.CrossEntropyLoss()
     # update parameters
-    optimizer = optim.Adam(model.parameters(), lr=3e-4)
-
+    # Adam(model.parameters(), lr=3e-4)
+    optimizer = optim.SGD(model.parameters(), lr=0.01, momentum=0.9, weight_decay=1e-4)
     # Mixed precision training: Initialize GradScaler
     use_amp = device.type == "cuda"
     scaler = torch.amp.GradScaler("cuda", enabled=use_amp)
@@ -164,7 +164,7 @@ def train():
         "model_state_dict": model.state_dict(),
         "class_labels": cls,
         "num_classes": 43,
-        "input_size": 64,
+        "input_size": 224,
         "normalize_mean": [0.485, 0.456, 0.406],
         "normalize_std": [0.229, 0.224, 0.225],
     }, "gtsrb_resnet18.pth")

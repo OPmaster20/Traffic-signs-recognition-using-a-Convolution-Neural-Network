@@ -99,14 +99,14 @@ def evaluate_test_set(
     if isinstance(checkpoint, dict) and "model_state_dict" in checkpoint:
         state_dict = checkpoint["model_state_dict"]
         num_classes = int(checkpoint.get("num_classes", 43))
-        input_size = int(checkpoint.get("input_size", 64))
+        input_size = int(checkpoint.get("input_size", 224))
         mean = checkpoint.get("normalize_mean", IMAGENET_MEAN)
         std = checkpoint.get("normalize_std", IMAGENET_STD)
     else:
         state_dict = checkpoint
         checkpoint = {}
         num_classes = 43
-        input_size = 64
+        input_size = 224
         mean = IMAGENET_MEAN
         std = IMAGENET_STD
 
@@ -125,7 +125,7 @@ def evaluate_test_set(
 
     # 2. Define test set preprocessing (consistent with training validation set)
     transform = transforms.Compose([
-        transforms.Resize((64, 64)),
+        transforms.Resize((224, 224)),
         # 1. 轻度旋转、平移、缩放、微错切（缓解位置记忆与 ROI 边框差异）
         transforms.RandomAffine(
             degrees=15,
